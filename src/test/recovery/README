@@ -31,3 +31,25 @@ to the "make" command.  This is resource-intensive, so it's not done
 by default.
 
 See src/test/perl/README for more info about running these tests.
+
+Testing WAL prefixes
+====================
+
+To try promotion in the middle of a workload, run
+
+    make -C src/test/recovery check PG_TEST_EXTRA=wal_prefix \
+        PROVE_TESTS='t/062_wal_prefix_gin.pl t/063_wal_prefix_sequence.pl'
+
+These tests need pg_walinspect. They record a small workload once, then
+recover independent copies of its base backup to selected record boundaries.
+The completed history is a control. By default the remaining targets are
+the first occurrence of each (resource manager, record type) in the window.
+Set PG_TEST_WAL_PREFIX_SEED to a positive integer to also sample another
+occurrence of each kind when possible. A seed selects the same cuts for the
+same WAL, not necessarily for a newly generated history.
+
+The GIN workload compares index and heap scans after promotion and after
+successive deletions and vacuums. The sequence workload checks the first
+value after promotion, including a sequence created and dropped within the
+window. A failure identifies the WAL record and the first action that gave
+a different result. No filesystem snapshot facility is needed.
