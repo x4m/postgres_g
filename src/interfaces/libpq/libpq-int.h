@@ -532,6 +532,7 @@ struct pg_conn
 	pgsocket	altsock;		/* alternative socket for client to poll */
 #ifdef USE_LIBCARES
 	struct pg_dns *dns;			/* outstanding DNS operation */
+	struct pg_svcb *svcb;		/* discovered targets for this connection */
 #endif
 
 
@@ -737,6 +738,8 @@ extern int	pqDnsStart(PGconn *conn, const char *host, const char *port);
 extern int	pqDnsPoll(PGconn *conn);
 extern bool pqDnsFirstWait(PGconn *conn);
 extern void pqDnsCleanup(PGconn *conn);
+extern void pqDnsReset(PGconn *conn);
+extern bool pqDnsRetry(PGconn *conn);
 #endif
 extern PGconn *pqMakeEmptyPGconn(void);
 extern void pqReleaseConnHosts(PGconn *conn);

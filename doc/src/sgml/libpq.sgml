@@ -1252,8 +1252,40 @@ postgresql://%2Fvar%2Flib%2Fpostgresql/dbname
          c-ares to perform DNS queries asynchronously.  Local configuration
          files are still read synchronously.  Results can differ from the
          system resolver, for example when using name services other than DNS.
-         This option does not affect Unix-domain sockets or addresses
+         This mode does not affect Unix-domain sockets or addresses
          supplied via <literal>hostaddr</literal>.
+        </para>
+        <para>
+         With <literal>svcb</literal>, supply one fully qualified
+         <literal>host</literal> name (not an IP address), no
+         <literal>hostaddr</literal>, and
+         <literal>sslmode=verify-full</literal>.  For example,
+         <literal>host=db.example.org</literal> looks up SVCB records for
+         <literal>_postgresql.db.example.org</literal>, regardless of
+         <literal>port</literal>.  Only ServiceMode records with explicit
+         target names are supported.  CNAMEs are followed only within
+         the same DNS response.  If discovery
+         fails, there is no fallback to connecting directly to the original
+         host.  Both asynchronous modes require a build with c-ares.
+        </para>
+        <para>
+         Targets are tried in increasing priority order.  A port in the
+         record overrides the connection's <literal>port</literal> for
+         that target.  <literal>load_balance_hosts=random</literal>
+         is not supported.  The original name is used for certificate
+         verification and, with the original port, for password file lookup.
+         As usual, GSSAPI encryption can take precedence over SSL; set
+         <literal>gssencmode=disable</literal> to require SSL.
+        </para>
+        <para>
+         For each target, <application>libpq</application> first tries
+         matching A or AAAA records in the additional section of the DNS
+         response.  If there are none or none can be reached, it resolves
+         the target name and tries only addresses not already attempted
+         for that target on this pass.  <literal>ipv4hint</literal> and
+         <literal>ipv6hint</literal> are not used.
+         If the server does not satisfy <literal>target_session_attrs</literal>,
+         it tries the next target.  Resetting the connection repeats discovery.
         </para>
        </listitem>
       </varlistentry>

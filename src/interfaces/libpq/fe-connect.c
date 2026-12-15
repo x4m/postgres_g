@@ -53,6 +53,7 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <arpa/inet.h>
 #include <pwd.h>
 #endif
 
@@ -1261,7 +1262,8 @@ pqConnectOptions2(PGconn *conn)
 {
 	if (conn->dns_lookup && strcmp(conn->dns_lookup, "system") != 0)
 	{
-		if (strcmp(conn->dns_lookup, "cares") != 0)
+		if (strcmp(conn->dns_lookup, "cares") != 0 &&
+			strcmp(conn->dns_lookup, "svcb") != 0)
 		{
 			libpq_append_conn_error(conn, "invalid %s value: \"%s\"",
 									"dns_lookup", conn->dns_lookup);
@@ -2121,6 +2123,31 @@ pqConnectOptions2(PGconn *conn)
 	else
 		conn->load_balance_type = LOAD_BALANCE_DISABLE;
 
+#ifdef USE_LIBCARES
+	if (conn->dns_lookup && strcmp(conn->dns_lookup, "svcb") == 0)
+	{
+		struct in_addr addr;
+
+		if (conn->nconnhost != 1 || conn->connhost[0].type != CHT_HOST_NAME ||
+			!conn->pghost || !conn->pghost[0] ||
+			inet_aton(conn->pghost, &addr) || strchr(conn->pghost, ':'))
+		{
+			libpq_append_conn_error(conn, "dns_lookup=svcb requires a single host name without hostaddr");
+			return false;
+		}
+		if (strcmp(conn->sslmode, "verify-full") != 0)
+		{
+			libpq_append_conn_error(conn, "dns_lookup=svcb requires sslmode=verify-full");
+			return false;
+		}
+		if (conn->load_balance_type == LOAD_BALANCE_RANDOM)
+		{
+			libpq_append_conn_error(conn, "dns_lookup=svcb cannot be used with load_balance_hosts=random");
+			return false;
+		}
+	}
+#endif
+
 	if (conn->load_balance_type == LOAD_BALANCE_RANDOM)
 	{
 		libpq_prng_init(conn);
@@ -2908,6 +2935,13 @@ pqConnectDBComplete(PGconn *conn)
 			{
 				/* try_next_host is still set while a lookup is pending. */
 				pqDnsCleanup(conn);
+
+				/* No hosts to revisit on a second prefer-standby pass. */
+				if (!conn->svcb && strcmp(conn->dns_lookup, "svcb") == 0)
+				{
+					conn->status = CONNECTION_BAD;
+					return 0;
+				}
 			}
 			else
 #endif
@@ -3183,6 +3217,10 @@ keep_going:						/* We will come back to here until there is
 					 */
 					if (conn->whichaddr == conn->naddr)
 					{
+#ifdef USE_LIBCARES
+						if (conn->svcb && pqDnsRetry(conn))
+							conn->whichhost--;
+#endif
 						conn->try_next_host = true;
 						goto keep_going;
 					}
@@ -5098,6 +5136,9 @@ freePGconn(PGconn *conn)
 void
 pqReleaseConnHosts(PGconn *conn)
 {
+#ifdef USE_LIBCARES
+	pqDnsReset(conn);
+#endif
 	if (conn->connhost)
 	{
 		for (int i = 0; i < conn->nconnhost; ++i)
@@ -5382,6 +5423,9 @@ pqClosePGconn(PGconn *conn)
 	 * want a clean slate for any new connection attempt.
 	 */
 	pqDropConnection(conn, true);
+#ifdef USE_LIBCARES
+	pqDnsReset(conn);
+#endif
 	conn->status = CONNECTION_BAD;	/* Well, not really _bad_ - just absent */
 	conn->asyncStatus = PGASYNC_IDLE;
 	conn->xactStatus = PQTRANS_IDLE;

@@ -3592,6 +3592,8 @@ amtranslate_cmptype_function
 amtranslate_strategy_function
 amvacuumcleanup_function
 amvalidate_function
+ares_dns_record_t
+ares_dns_rr_t
 array_iter
 array_unnest_fctx
 assign_collations_context

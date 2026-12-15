@@ -82,6 +82,13 @@ $node1->start();
 $node2->start();
 $node3->start();
 
+if (check_pg_config('#define USE_LIBCARES 1'))
+{
+	$node1->connect_ok(
+		"host=pg-loadbalancetest port=$port dns_lookup=cares",
+		"resolve a host with multiple addresses via c-ares");
+}
+
 # load_balance_hosts=disable should always choose the first one.
 $node1->connect_ok(
 	"host=pg-loadbalancetest port=$port load_balance_hosts=disable",

@@ -29,6 +29,46 @@ my $hostlist = $node1->host . ',' . $node2->host . ',' . $node3->host;
 my $portlist = $node1->port . ',' . $node2->port . ',' . $node3->port;
 
 $node1->connect_fails(
+	"dns_lookup=unknown",
+	"reject unknown DNS lookup mode",
+	expected_stderr => qr/invalid dns_lookup value: "unknown"/);
+
+if (check_pg_config('#define USE_LIBCARES 1'))
+{
+	$node1->connect_ok(
+		"host=$hostlist port=$portlist dns_lookup=cares",
+		"c-ares mode accepts an ordinary host list");
+
+	# Don't depend on an external DNS server. Fail before issuing a query.
+	$node1->connect_fails(
+		"host=one.example,two.example dns_lookup=svcb sslmode=disable",
+		"SVCB discovery needs a single service name",
+		expected_stderr => qr/requires a single host name/);
+	$node1->connect_fails(
+		"host=one.example hostaddr=127.0.0.1 dns_lookup=svcb sslmode=disable",
+		"SVCB discovery rejects hostaddr",
+		expected_stderr => qr/without hostaddr/);
+	foreach my $ip ('127.0.0.1', '::1')
+	{
+		$node1->connect_fails(
+			"host=$ip dns_lookup=svcb sslmode=disable",
+			"SVCB discovery rejects IP address $ip",
+			expected_stderr => qr/requires a single host name/);
+	}
+	$node1->connect_fails(
+		"host=one.example dns_lookup=svcb sslmode=disable",
+		"SVCB discovery requires certificate verification",
+		expected_stderr => qr/requires sslmode=verify-full/);
+}
+else
+{
+	$node1->connect_fails(
+		"dns_lookup=cares",
+		"no silent fallback to the system resolver",
+		expected_stderr => qr/c-ares support is not compiled in/);
+}
+
+$node1->connect_fails(
 	"host=$hostlist port=$portlist load_balance_hosts=doesnotexist",
 	"load_balance_hosts doesn't accept unknown values",
 	expected_stderr => qr/invalid load_balance_hosts value: "doesnotexist"/);
