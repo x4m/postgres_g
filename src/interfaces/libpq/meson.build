@@ -26,6 +26,10 @@ if host_system == 'windows'
     '--FILEDESC', 'PostgreSQL Access Library',])
 endif
 
+if libcares.found()
+  libpq_sources += files('fe-dns.c')
+endif
+
 if ssl.found()
   libpq_sources += files('fe-secure-common.c')
   libpq_sources += files('fe-secure-openssl.c')

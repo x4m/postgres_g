@@ -57,6 +57,12 @@ OBJS += \
 	fe-secure-openssl.o
 endif
 
+ifeq ($(with_libcares),yes)
+OBJS += fe-dns.o
+fe-dns.o: override CPPFLAGS += $(LIBCARES_CFLAGS)
+SHLIB_LINK += $(LIBCARES_LIBS)
+endif
+
 ifeq ($(with_gssapi),yes)
 OBJS += \
 	fe-gssapi-common.o \
@@ -106,6 +112,10 @@ endef
 ifeq ($(with_ssl),openssl)
 $(call add_to_list,PKG_CONFIG_REQUIRES_PRIVATE,libssl)
 $(call add_to_list,PKG_CONFIG_REQUIRES_PRIVATE,libcrypto)
+endif
+
+ifeq ($(with_libcares),yes)
+$(call add_to_list,PKG_CONFIG_REQUIRES_PRIVATE,libcares)
 endif
 
 ifeq ($(with_libcurl),yes)

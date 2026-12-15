@@ -984,6 +984,19 @@ endif
 
 
 ###############################################################
+# Library: c-ares
+###############################################################
+
+libcares = dependency('libcares', version: '>= 1.34.0', required: get_option('libcares'))
+if libcares.found()
+  if not cc.has_header('sys/event.h') and not cc.has_header('sys/epoll.h')
+    error('asynchronous DNS is not supported on this platform')
+  endif
+  cdata.set('USE_LIBCARES', 1)
+endif
+
+
+###############################################################
 # Library: libcurl
 ###############################################################
 
@@ -3629,6 +3642,7 @@ frontend_no_fe_utils_code = declare_dependency(
 libpq_deps += [
   thread_dep,
 
+  libcares,
   gssapi,
   ldap_r,
   libintl,
@@ -4352,6 +4366,7 @@ summary(
     'gss': gssapi,
     'icu': icu,
     'ldap': ldap,
+    'libcares': libcares,
     'libcurl': libcurl,
     'libnuma': libnuma,
     'liburing': liburing,

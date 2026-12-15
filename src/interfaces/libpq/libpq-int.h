@@ -427,6 +427,7 @@ struct pg_conn
 	char	   *target_session_attrs;	/* desired session properties */
 	char	   *require_auth;	/* name of the expected auth method */
 	char	   *load_balance_hosts; /* load balance over hosts */
+	char	   *dns_lookup;		/* host resolution method */
 	char	   *scram_client_key;	/* base64-encoded SCRAM client key */
 	char	   *scram_server_key;	/* base64-encoded SCRAM server key */
 	char	   *sslkeylogfile;	/* where should the client write ssl keylogs */
@@ -529,6 +530,9 @@ struct pg_conn
 	PostgresPollingStatusType (*async_auth) (PGconn *conn);
 	void		(*cleanup_async_auth) (PGconn *conn);
 	pgsocket	altsock;		/* alternative socket for client to poll */
+#ifdef USE_LIBCARES
+	struct pg_dns *dns;			/* outstanding DNS operation */
+#endif
 
 
 	/* Transient state needed while establishing connection */
@@ -728,6 +732,12 @@ extern int	pqSetKeepalivesWin32(pgsocket sock, int idle, int interval);
 #endif
 extern int	pqConnectDBStart(PGconn *conn);
 extern int	pqConnectDBComplete(PGconn *conn);
+#ifdef USE_LIBCARES
+extern int	pqDnsStart(PGconn *conn, const char *host, const char *port);
+extern int	pqDnsPoll(PGconn *conn);
+extern bool pqDnsFirstWait(PGconn *conn);
+extern void pqDnsCleanup(PGconn *conn);
+#endif
 extern PGconn *pqMakeEmptyPGconn(void);
 extern void pqReleaseConnHosts(PGconn *conn);
 extern void pqClosePGconn(PGconn *conn);

@@ -209,6 +209,7 @@ pgxs_empty = [
 
   'LIBURING_CFLAGS', 'LIBURING_LIBS',
 
+  'LIBCARES_CFLAGS', 'LIBCARES_LIBS',
   'LIBCURL_CPPFLAGS', 'LIBCURL_LDFLAGS', 'LIBCURL_LDLIBS',
 ]
 
@@ -240,6 +241,7 @@ pgxs_deps = {
   'gssapi': gssapi,
   'icu': icu,
   'ldap': ldap,
+  'libcares': libcares,
   'libcurl': libcurl,
   'libnuma': libnuma,
   'liburing': liburing,

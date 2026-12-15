@@ -1075,6 +1075,19 @@ AC_SUBST(with_uuid)
 
 
 #
+# c-ares
+#
+AC_MSG_CHECKING([whether to build libpq with c-ares])
+PGAC_ARG_BOOL(with, libcares, no, [build libpq with asynchronous DNS support],
+              [AC_DEFINE([USE_LIBCARES], 1, [Define to 1 to build libpq with c-ares. (--with-libcares)])])
+AC_MSG_RESULT([$with_libcares])
+AC_SUBST(with_libcares)
+if test "$with_libcares" = yes; then
+  PKG_CHECK_MODULES(LIBCARES, [libcares >= 1.34.0])
+fi
+
+
+#
 # libcurl
 #
 AC_MSG_CHECKING([whether to build with libcurl support])
@@ -1721,6 +1734,12 @@ fi
 
 if test "$PORTNAME" = "win32" ; then
    AC_CHECK_HEADERS(crtdefs.h)
+fi
+
+if test "$with_libcares" = yes; then
+  if test "$ac_cv_header_sys_event_h" != yes -a "$ac_cv_header_sys_epoll_h" != yes; then
+    AC_MSG_ERROR([asynchronous DNS is not supported on this platform])
+  fi
 fi
 
 if test "$with_libcurl" = yes ; then

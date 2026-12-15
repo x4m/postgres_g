@@ -1152,6 +1152,18 @@ build-postgresql:
        </listitem>
       </varlistentry>
 
+      <varlistentry id="configure-option-with-libcares">
+       <term><option>--with-libcares</option></term>
+       <listitem>
+        <para>
+         Build <application>libpq</application> with asynchronous DNS
+         support.  Requires c-ares 1.34.0 or later and either
+         <function>epoll</function> with <function>timerfd</function>
+         or <function>kqueue</function>.
+        </para>
+       </listitem>
+      </varlistentry>
+
       <varlistentry id="configure-option-with-libcurl">
        <term><option>--with-libcurl</option></term>
        <listitem>
@@ -2628,6 +2640,16 @@ ninja install
          </para>
         </listitem>
        </itemizedlist>
+      </listitem>
+     </varlistentry>
+
+     <varlistentry id="configure-with-libcares-meson">
+      <term><option>-Dlibcares={ enabled | disabled }</option></term>
+      <listitem>
+       <para>
+        Equivalent to <xref linkend="configure-option-with-libcares"/>.
+        Disabled by default.
+       </para>
       </listitem>
      </varlistentry>
 

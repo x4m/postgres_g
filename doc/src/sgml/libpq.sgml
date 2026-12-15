@@ -311,7 +311,7 @@ PostgresPollingStatusType PQconnectPoll(PGconn *conn);
        <itemizedlist>
         <listitem>
          <para>
-          The <literal>hostaddr</literal> parameter must be used appropriately
+          With the default resolver, <literal>hostaddr</literal> must be used
           to prevent DNS queries from being made.  See the documentation of
           this parameter in <xref linkend="libpq-paramkeywords"/> for details.
          </para>
@@ -386,6 +386,15 @@ PostgresPollingStatusType PQconnectPoll(PGconn *conn);
        to provide feedback to the user for example. These statuses are:
 
        <variablelist>
+        <varlistentry id="libpq-connection-awaiting-host">
+         <term><symbol>CONNECTION_AWAITING_HOST</symbol></term>
+         <listitem>
+          <para>
+           Waiting for a DNS response.
+          </para>
+         </listitem>
+        </varlistentry>
+
         <varlistentry id="libpq-connection-started">
          <term><symbol>CONNECTION_STARTED</symbol></term>
          <listitem>
@@ -1233,6 +1242,22 @@ postgresql://%2Fvar%2Flib%2Fpostgresql/dbname
        </listitem>
       </varlistentry>
 
+      <varlistentry id="libpq-connect-dns-lookup" xreflabel="dns_lookup">
+       <term><literal>dns_lookup</literal></term>
+       <listitem>
+        <para>
+         By default (<literal>system</literal>), host names are resolved
+         using the system resolver, which may block.  With
+         <literal>cares</literal>, <application>libpq</application> uses
+         c-ares to perform DNS queries asynchronously.  Local configuration
+         files are still read synchronously.  Results can differ from the
+         system resolver, for example when using name services other than DNS.
+         This option does not affect Unix-domain sockets or addresses
+         supplied via <literal>hostaddr</literal>.
+        </para>
+       </listitem>
+      </varlistentry>
+
       <varlistentry id="libpq-connect-port" xreflabel="port">
        <term><literal>port</literal></term>
        <listitem>
@@ -1439,6 +1464,9 @@ postgresql://%2Fvar%2Flib%2Fpostgresql/dbname
        e.g., <literal>10</literal>).  Zero, negative, or not specified means
        wait indefinitely.
        This timeout applies separately to each host name or IP address.
+       When using c-ares, time spent waiting for DNS replies counts
+       toward this timeout.  The default system resolver can block
+       independently of this timeout.
        For example, if you specify two hosts and <literal>connect_timeout</literal>
        is 5, each host will time out if no connection is made within 5
        seconds, so the total time spent waiting for a connection might be

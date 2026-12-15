@@ -718,6 +718,9 @@ LIBCURL_CPPFLAGS
 LIBCURL_LIBS
 LIBCURL_CFLAGS
 with_libcurl
+LIBCARES_LIBS
+LIBCARES_CFLAGS
+with_libcares
 with_uuid
 LIBURING_LIBS
 LIBURING_CFLAGS
@@ -878,6 +881,7 @@ with_libedit_preferred
 with_liburing
 with_uuid
 with_ossp_uuid
+with_libcares
 with_libcurl
 with_libnuma
 with_libxml
@@ -912,6 +916,8 @@ ICU_CFLAGS
 ICU_LIBS
 LIBURING_CFLAGS
 LIBURING_LIBS
+LIBCARES_CFLAGS
+LIBCARES_LIBS
 LIBCURL_CFLAGS
 LIBCURL_LIBS
 LIBNUMA_CFLAGS
@@ -1597,6 +1603,7 @@ Optional Packages:
   --with-liburing         build with io_uring support, for asynchronous I/O
   --with-uuid=LIB         build contrib/uuid-ossp using LIB (bsd,e2fs,ossp)
   --with-ossp-uuid        obsolete spelling of --with-uuid=ossp
+  --with-libcares         build libpq with asynchronous DNS support
   --with-libcurl          build with libcurl support
   --with-libnuma          build with libnuma support
   --with-libxml           build with XML support
@@ -1636,6 +1643,10 @@ Some influential environment variables:
               C compiler flags for LIBURING, overriding pkg-config
   LIBURING_LIBS
               linker flags for LIBURING, overriding pkg-config
+  LIBCARES_CFLAGS
+              C compiler flags for LIBCARES, overriding pkg-config
+  LIBCARES_LIBS
+              linker flags for LIBCARES, overriding pkg-config
   LIBCURL_CFLAGS
               C compiler flags for LIBCURL, overriding pkg-config
   LIBCURL_LIBS
@@ -9018,6 +9029,135 @@ fi
 
 
 #
+# c-ares
+#
+{ $as_echo "$as_me:${as_lineno-$LINENO}: checking whether to build libpq with c-ares" >&5
+$as_echo_n "checking whether to build libpq with c-ares... " >&6; }
+
+
+
+# Check whether --with-libcares was given.
+if test "${with_libcares+set}" = set; then :
+  withval=$with_libcares;
+  case $withval in
+    yes)
+
+$as_echo "#define USE_LIBCARES 1" >>confdefs.h
+
+      ;;
+    no)
+      :
+      ;;
+    *)
+      as_fn_error $? "no argument expected for --with-libcares option" "$LINENO" 5
+      ;;
+  esac
+
+else
+  with_libcares=no
+
+fi
+
+
+{ $as_echo "$as_me:${as_lineno-$LINENO}: result: $with_libcares" >&5
+$as_echo "$with_libcares" >&6; }
+
+if test "$with_libcares" = yes; then
+
+pkg_failed=no
+{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for libcares >= 1.34.0" >&5
+$as_echo_n "checking for libcares >= 1.34.0... " >&6; }
+
+if test -n "$LIBCARES_CFLAGS"; then
+    pkg_cv_LIBCARES_CFLAGS="$LIBCARES_CFLAGS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { $as_echo "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"libcares >= 1.34.0\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "libcares >= 1.34.0") 2>&5
+  ac_status=$?
+  $as_echo "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_LIBCARES_CFLAGS=`$PKG_CONFIG --cflags "libcares >= 1.34.0" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+if test -n "$LIBCARES_LIBS"; then
+    pkg_cv_LIBCARES_LIBS="$LIBCARES_LIBS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { $as_echo "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"libcares >= 1.34.0\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "libcares >= 1.34.0") 2>&5
+  ac_status=$?
+  $as_echo "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_LIBCARES_LIBS=`$PKG_CONFIG --libs "libcares >= 1.34.0" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+
+
+
+if test $pkg_failed = yes; then
+        { $as_echo "$as_me:${as_lineno-$LINENO}: result: no" >&5
+$as_echo "no" >&6; }
+
+if $PKG_CONFIG --atleast-pkgconfig-version 0.20; then
+        _pkg_short_errors_supported=yes
+else
+        _pkg_short_errors_supported=no
+fi
+        if test $_pkg_short_errors_supported = yes; then
+	        LIBCARES_PKG_ERRORS=`$PKG_CONFIG --short-errors --print-errors --cflags --libs "libcares >= 1.34.0" 2>&1`
+        else
+	        LIBCARES_PKG_ERRORS=`$PKG_CONFIG --print-errors --cflags --libs "libcares >= 1.34.0" 2>&1`
+        fi
+	# Put the nasty error message in config.log where it belongs
+	echo "$LIBCARES_PKG_ERRORS" >&5
+
+	as_fn_error $? "Package requirements (libcares >= 1.34.0) were not met:
+
+$LIBCARES_PKG_ERRORS
+
+Consider adjusting the PKG_CONFIG_PATH environment variable if you
+installed software in a non-standard prefix.
+
+Alternatively, you may set the environment variables LIBCARES_CFLAGS
+and LIBCARES_LIBS to avoid the need to call pkg-config.
+See the pkg-config man page for more details." "$LINENO" 5
+elif test $pkg_failed = untried; then
+        { $as_echo "$as_me:${as_lineno-$LINENO}: result: no" >&5
+$as_echo "no" >&6; }
+	{ { $as_echo "$as_me:${as_lineno-$LINENO}: error: in \`$ac_pwd':" >&5
+$as_echo "$as_me: error: in \`$ac_pwd':" >&2;}
+as_fn_error $? "The pkg-config script could not be found or is too old.  Make sure it
+is in your PATH or set the PKG_CONFIG environment variable to the full
+path to pkg-config.
+
+Alternatively, you may set the environment variables LIBCARES_CFLAGS
+and LIBCARES_LIBS to avoid the need to call pkg-config.
+See the pkg-config man page for more details.
+
+To get pkg-config, see <http://pkg-config.freedesktop.org/>.
+See \`config.log' for more details" "$LINENO" 5; }
+else
+	LIBCARES_CFLAGS=$pkg_cv_LIBCARES_CFLAGS
+	LIBCARES_LIBS=$pkg_cv_LIBCARES_LIBS
+        { $as_echo "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+$as_echo "yes" >&6; }
+
+fi
+fi
+
+
+#
 # libcurl
 #
 { $as_echo "$as_me:${as_lineno-$LINENO}: checking whether to build with libcurl support" >&5
@@ -14696,6 +14836,12 @@ fi
 
 done
 
+fi
+
+if test "$with_libcares" = yes; then
+  if test "$ac_cv_header_sys_event_h" != yes -a "$ac_cv_header_sys_epoll_h" != yes; then
+    as_fn_error $? "asynchronous DNS is not supported on this platform" "$LINENO" 5
+  fi
 fi
 
 if test "$with_libcurl" = yes ; then

@@ -234,6 +234,10 @@ static const internalPQconninfoOption PQconninfoOptions[] = {
 		"Database-Host-IP-Address", "", 45,
 	offsetof(struct pg_conn, pghostaddr)},
 
+	{"dns_lookup", NULL, NULL, NULL,
+		"DNS-Lookup", "", 8,
+	offsetof(struct pg_conn, dns_lookup)},
+
 	{"port", "PGPORT", DEF_PGPORT_STR, NULL,
 		"Database-Port", "", 6,
 	offsetof(struct pg_conn, pgport)},
@@ -565,6 +569,9 @@ pqDropConnection(PGconn *conn, bool flushInput)
 		conn->cleanup_async_auth = NULL;
 	}
 	conn->async_auth = NULL;
+#ifdef USE_LIBCARES
+	pqDnsCleanup(conn);
+#endif
 	/* cleanup_async_auth() should have done this, but make sure */
 	conn->altsock = PGINVALID_SOCKET;
 #ifdef ENABLE_GSS
@@ -1252,6 +1259,20 @@ index_of_allowed_sasl_mech(PGconn *conn, const pg_fe_sasl_mech *mech)
 bool
 pqConnectOptions2(PGconn *conn)
 {
+	if (conn->dns_lookup && strcmp(conn->dns_lookup, "system") != 0)
+	{
+		if (strcmp(conn->dns_lookup, "cares") != 0)
+		{
+			libpq_append_conn_error(conn, "invalid %s value: \"%s\"",
+									"dns_lookup", conn->dns_lookup);
+			return false;
+		}
+#ifndef USE_LIBCARES
+		libpq_append_conn_error(conn, "c-ares support is not compiled in");
+		return false;
+#endif
+	}
+
 	/*
 	 * Allocate memory for details about each host to which we might possibly
 	 * try to connect.  For that, count the number of elements in the hostaddr
@@ -2775,6 +2796,10 @@ pqConnectDBStart(PGconn *conn)
 	 */
 	if (PQconnectPoll(conn) == PGRES_POLLING_WRITING)
 		return 1;
+#ifdef USE_LIBCARES
+	if (conn->status == CONNECTION_AWAITING_HOST && pqDnsFirstWait(conn))
+		return 1;
+#endif
 
 connect_errReturn:
 
@@ -2878,10 +2903,15 @@ pqConnectDBComplete(PGconn *conn)
 
 		if (ret == 1)			/* connect_timeout elapsed */
 		{
-			/*
-			 * Give up on current server/address, try the next one.
-			 */
-			conn->try_next_addr = true;
+#ifdef USE_LIBCARES
+			if (conn->status == CONNECTION_AWAITING_HOST)
+			{
+				/* try_next_host is still set while a lookup is pending. */
+				pqDnsCleanup(conn);
+			}
+			else
+#endif
+				conn->try_next_addr = true;
 			conn->status = CONNECTION_NEEDED;
 		}
 
@@ -2913,7 +2943,7 @@ pqConnectDBComplete(PGconn *conn)
  *	 o	If you call PQtrace, ensure that the stream object into which you trace
  *		will not block.
  *	 o	If you do not supply an IP address for the remote host (i.e. you
- *		supply a host name instead) then PQconnectStart will block on
+ *		supply a host name instead) the default resolver will block on
  *		getaddrinfo.  You will be fine if using Unix sockets (i.e. by
  *		supplying neither a host name nor a host address).
  *	 o	If your backend wants to use Kerberos authentication then you must
@@ -2971,6 +3001,7 @@ PQconnectPoll(PGconn *conn)
 			/* Special cases: proceed without waiting. */
 		case CONNECTION_SSL_STARTUP:
 		case CONNECTION_NEEDED:
+		case CONNECTION_AWAITING_HOST:
 		case CONNECTION_GSS_STARTUP:
 		case CONNECTION_CHECK_TARGET:
 		case CONNECTION_AUTHENTICATING:
@@ -3009,6 +3040,14 @@ keep_going:						/* We will come back to here until there is
 		 * we don't clear try_next_host until we've succeeded.)
 		 */
 		ret = resolve_next_host(conn);
+#ifdef USE_LIBCARES
+		if (conn->dns)
+		{
+			Assert(conn->altsock != PGINVALID_SOCKET);
+			conn->status = CONNECTION_AWAITING_HOST;
+			return PGRES_POLLING_READING;
+		}
+#endif
 		if (ret > 0)			/* non-fatal error; continue */
 			goto keep_going;
 		else if (ret < 0)		/* internal error, alloc failure, etc. */
@@ -4974,6 +5013,7 @@ freePGconn(PGconn *conn)
 	/* free everything not freed in pqClosePGconn */
 	free(conn->pghost);
 	free(conn->pghostaddr);
+	free(conn->dns_lookup);
 	free(conn->pgport);
 	free(conn->connect_timeout);
 	free(conn->pgtcp_user_timeout);
@@ -5094,6 +5134,15 @@ resolve_next_host(PGconn *conn)
 	int			ret;
 	char		portstr[MAXPGPATH];
 
+#ifdef USE_LIBCARES
+	if (conn->status == CONNECTION_AWAITING_HOST)
+	{
+		/* Resume the same host.  The lookup may need to wait again. */
+		Assert(conn->dns);
+		conn->status = CONNECTION_NEEDED;
+		return pqDnsPoll(conn);
+	}
+#endif
 	if (conn->whichhost + 1 < conn->nconnhost)
 		conn->whichhost++;
 	else
@@ -5151,6 +5200,10 @@ resolve_next_host(PGconn *conn)
 	switch (ch->type)
 	{
 		case CHT_HOST_NAME:
+#ifdef USE_LIBCARES
+			if (conn->dns_lookup && strcmp(conn->dns_lookup, "system") != 0)
+				return pqDnsStart(conn, ch->host, portstr);
+#endif
 			ret = pg_getaddrinfo_all(ch->host, portstr, &hint,
 									 &addrlist);
 			if (ret || !addrlist)
