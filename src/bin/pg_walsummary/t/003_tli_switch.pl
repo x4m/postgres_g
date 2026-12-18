@@ -65,14 +65,12 @@ CREATE TABLE dummy ();
 EOM
 $node1->wait_for_replay_catchup($node2);
 
-# Record the WAL insert LSN on node1, so we can later verify that summarization
-# on node3 advances past this point.
-my $node1_final_lsn = $node1->safe_psql('postgres',
-	'SELECT pg_current_wal_insert_lsn()');
-
 # Promote node2. This creates a timeline switch that node3 must follow.
 $node2->promote;
 $node2->poll_query_until('postgres', "SELECT pg_is_in_recovery() = 'f';");
+
+# After promotion, node2's replay LSN stays at the fork point.
+my $node1_final_lsn = $node2->lsn('replay');
 
 # Cause the partial segment to get archived on the *new* timeline.
 #
